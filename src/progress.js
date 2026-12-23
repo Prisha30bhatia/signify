@@ -17,6 +17,7 @@ function daysBetween(a, b) {
 function fresh() {
   return {
     completed: [],
+    skipped: [], // finished lessons that still have skipped letters
     xp: 0,
     streak: 0,
     bestStreak: 0,
@@ -37,6 +38,7 @@ export function loadProgress() {
   }
   const p = { ...fresh(), ...saved };
   p.completed = [...(saved.completed || [])];
+  p.skipped = [...(saved.skipped || [])];
   p.days = { ...(saved.days || {}) };
   // Older saves: fill in the days we already know about.
   if (p.todayDate && p.todayXp && p.days[p.todayDate] === undefined) {
@@ -69,9 +71,34 @@ export function weekDays() {
   return Array.from({ length: 7 }, (_, k) => addDays(monday, k));
 }
 
-export function completeLesson(id, xp, perfect) {
+function save(p) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p));
+  } catch {
+    // storage blocked or full; ignore
+  }
+}
+
+// The certificate needs every lesson finished with no letters left skipped.
+export function certificateReady(p, lessons) {
+  return lessons.every((l) => p.completed.includes(l.id) && !p.skipped.includes(l.id));
+}
+
+// Call once every letter skipped in a lesson has been signed.
+export function clearSkipped(id) {
+  const p = loadProgress();
+  p.skipped = p.skipped.filter((s) => s !== id);
+  save(p);
+}
+
+export function completeLesson(id, xp, perfect, hasSkips = false) {
   const p = loadProgress();
   const t = todayStr();
+  if (id !== "daily") {
+    if (!hasSkips) p.skipped = p.skipped.filter((s) => s !== id);
+    // Replaying a lesson that was already signed in full can't undo it.
+    else if (!p.completed.includes(id)) p.skipped.push(id);
+  }
   if (id !== "daily" && !p.completed.includes(id)) p.completed.push(id);
   p.xp += xp;
   p.todayXp = (p.todayDate === t ? p.todayXp : 0) + xp;
@@ -83,10 +110,6 @@ export function completeLesson(id, xp, perfect) {
   }
   p.bestStreak = Math.max(p.bestStreak, p.streak);
   if (perfect && id !== "daily") p.perfect += 1;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    // storage blocked or full; ignore
-  }
+  save(p);
   return p;
 }

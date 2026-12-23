@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LESSONS } from "./lessons";
-import { loadProgress } from "./progress";
+import { loadProgress, certificateReady } from "./progress";
 import { shareMessage } from "./share";
 
 const NAME_KEY = "signify-name";
@@ -33,7 +33,7 @@ const quiet = {
 
 export default function Certificate({ preview = false }) {
   const p = loadProgress();
-  const unlocked = preview || LESSONS.every((l) => p.completed.includes(l.id));
+  const unlocked = preview || certificateReady(p, LESSONS);
   const [name, setName] = useState(savedName);
   const [msg, setMsg] = useState("");
 
@@ -50,7 +50,7 @@ export default function Certificate({ preview = false }) {
     return (
       <div style={{ maxWidth: 480, margin: "0 auto", padding: "96px 24px", textAlign: "center" }}>
         <h1 style={{ fontSize: 28 }}>Certificate locked</h1>
-        <p>Finish all {LESSONS.length} lessons to earn your certificate.</p>
+        <p>Finish all {LESSONS.length} lessons, with no letters skipped, to earn your certificate.</p>
         <button style={primary} onClick={() => (window.location.hash = "#home")}>
           Back to lessons
         </button>
@@ -133,7 +133,7 @@ export default function Certificate({ preview = false }) {
         </div>
         <p style={{ fontSize: 18, maxWidth: 520, margin: "0 auto" }}>
           completed all {LESSONS.length} Signify lessons, learning the ASL fingerspelling alphabet,
-          words, and phrases.
+          names, and places.
         </p>
         <p style={{ marginTop: 40, color: "#3D5A80" }}>{date}</p>
       </div>

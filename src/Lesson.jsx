@@ -1,12 +1,13 @@
-import { wordOfTheDay } from "./daily";
+import { nameOfTheDay } from "./daily";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Zap, Volume2, VolumeX, Check, Lightbulb, Trophy, Share2, RotateCcw, ShieldCheck, SkipForward } from "lucide-react";
 import { useHandSign } from "./useHandSign";
 import { useHold } from "./useHold";
 import { useNarrow } from "./useNarrow";
 import { matches } from "./signMatch";
+import { makeMotionTracker, needsMotion } from "./motion";
 import { LESSONS, TIPS } from "./lessons";
-import { completeLesson } from "./progress";
+import { completeLesson, clearSkipped } from "./progress";
 import { shareMessage } from "./share";
 import { chime, celebrate, isMuted, setMuted, reduceMotion } from "./effects";
 import { C, primaryBtn, quietBtn } from "./theme";
@@ -83,6 +84,36 @@ function SignTile({ letter, size, alt, pop, bg = C.tint }) {
   );
 }
 
+// The path to draw, as the signer sees it in the mirrored camera view.
+const MOTION_PATHS = {
+  J: "M 52 10 V 48 Q 52 66 34 66 Q 18 66 18 52",
+  Z: "M 14 14 H 62 L 14 62 H 62",
+};
+
+function MotionGuide({ letter, active }) {
+  return (
+    <div
+      style={{
+        display: "flex", alignItems: "center", gap: 14, margin: "0 0 16px", maxWidth: 400, borderRadius: 12,
+        padding: "8px 14px", background: active ? C.sageTint : C.tint,
+      }}
+    >
+      <svg width="60" height="60" viewBox="0 0 78 78" role="img" aria-label={`Path to draw for ${letter}`} style={{ flexShrink: 0 }}>
+        <defs>
+          <marker id="motion-tip" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill={C.blue} />
+          </marker>
+        </defs>
+        <path
+          d={MOTION_PATHS[letter]} fill="none" stroke={C.blue} strokeWidth="5"
+          strokeLinecap="round" strokeLinejoin="round" markerEnd="url(#motion-tip)"
+        />
+      </svg>
+      <span>{letter} moves. Make the shape first, then draw this path. Left-handed? Draw it mirrored.</span>
+    </div>
+  );
+}
+
 function CountUp({ to }) {
   const [n, setN] = useState(reduceMotion() ? to : 0);
   useEffect(() => {
@@ -103,16 +134,17 @@ function CountUp({ to }) {
 export default function Lesson({ id }) {
   const [lesson] = useState(() =>
   id === "daily"
-    ? { id: "daily", pathway: "words", kind: "words", title: "Word of the day", words: [wordOfTheDay()] }
+    ? { id: "daily", pathway: "words", kind: "words", title: "Name of the day", words: [nameOfTheDay()] }
     : LESSONS.find((l) => l.id === id)
 );
   const narrow = useNarrow();
-  const { videoRef, canvasRef, status, letter } = useHandSign();
+  const { videoRef, canvasRef, status, letter } = useHandSign(onFrame);
 
   const [steps, setSteps] = useState(() => buildSteps(lesson));
   const [i, setI] = useState(0);
   const [pos, setPos] = useState(0);
   const [passed, setPassed] = useState(false);
+  const [drawing, setDrawing] = useState(false); // J and Z: shape seen, now draw it
   const [hint, setHint] = useState(false);
   const [coach, setCoach] = useState(false);
   const [wrongPicks, setWrongPicks] = useState([]);
@@ -129,6 +161,8 @@ export default function Lesson({ id }) {
   const saved = useRef(false);
   const helped = useRef(false);
   const requeued = useRef(new Set());
+  const tracker = useRef(null);
+  const lastSeen = useRef(0);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -143,11 +177,34 @@ export default function Lesson({ id }) {
     [step, lesson]
   );
 
-  const isMatching = camStep && !passed && matches(target, letter);
-  const holding = useHold(isMatching, onPass, 1000);
+  const isMatching = camStep && !passed && !drawing && matches(target, letter);
+  const drawn = needsMotion(target);
+  const holdMs = drawn ? 300 : 1000;
+  const holding = useHold(isMatching, drawn ? startDrawing : onPass, holdMs);
+
+  function startDrawing() {
+    tracker.current = makeMotionTracker(target);
+    setDrawing(true);
+  }
+
+  function stopDrawing() {
+    tracker.current = null;
+    setDrawing(false);
+  }
+
+  function onFrame(frame) {
+    if (frame.points) lastSeen.current = frame.time;
+    if (!tracker.current) return;
+    if (tracker.current.push(frame)) {
+      stopDrawing();
+      onPass();
+    } else if (frame.time - lastSeen.current > 1000) {
+      stopDrawing(); // the hand left, so start again from the shape
+    }
+  }
 
   const wrongNow =
-    camStep && step.type !== "teach" && !passed && letter !== "" && !matches(target, letter);
+    camStep && step.type !== "teach" && !passed && !drawing && letter !== "" && !matches(target, letter);
   useEffect(() => {
     if (!wrongNow) return;
     const t = setTimeout(() => {
@@ -166,6 +223,7 @@ export default function Lesson({ id }) {
   }
 
   function next() {
+    stopDrawing();
     setPassed(false);
     setHint(false);
     setCoach(false);
@@ -240,8 +298,11 @@ export default function Lesson({ id }) {
   useEffect(() => {
     if (done && !saved.current) {
       saved.current = true;
-      completeLesson(lesson.id, xp, scored === clean && skipped === 0);
+      completeLesson(lesson.id, xp, scored === clean && skipped === 0, skipped > 0);
       if (!reviewing) celebrate();
+    } else if (done && reviewing && skipped === 0) {
+      // A review covers every skipped letter, so finishing one settles them.
+      clearSkipped(lesson.id);
     }
   }, [done, lesson.id, xp, scored, clean, skipped, reviewing]);
 
@@ -285,6 +346,10 @@ export default function Lesson({ id }) {
             {scored > 0 ? `${clean} of ${scored} signs without any help` : "No scored signs this time"}
             {skipped > 0 && `, ${skipped} skipped`}
           </div>
+
+          {skipped > 0 && lesson.id !== "daily" && (
+            <p style={{ fontSize: 16 }}>Sign the letters you skipped to count this lesson toward your certificate.</p>
+          )}
 
           {missed.length > 0 ? (
             <div style={{ marginBottom: 8 }}>
@@ -334,7 +399,7 @@ export default function Lesson({ id }) {
                 onClick={async () =>
                   setShareMsg(
                     await shareMessage(
-                      `I just finished "${lesson.title}" in Signify and earned ${xp} XP. Learn ASL with your webcam: ${window.location.origin}`
+                      `I just finished "${lesson.title}" in Signify and earned ${xp} XP. Learn ASL fingerspelling with your webcam: ${window.location.origin}`
                     )
                   )
                 }
@@ -432,7 +497,8 @@ export default function Lesson({ id }) {
                 <ShieldCheck size={18} />
                 {status === "loading" && "Starting the camera..."}
                 {status === "error" && "Camera problem. Allow camera access and refresh."}
-                {status === "ready" && "Your video stays on your device."}
+                {status === "ready" &&
+                  (drawing ? <strong>Now draw the {target} in the air.</strong> : "Your video stays on your device.")}
               </p>
             </div>
             {isQuiz && (
@@ -557,6 +623,7 @@ export default function Lesson({ id }) {
                     </button>
                   </div>
                 )}
+                {drawn && camStep && <MotionGuide letter={target} active={drawing} />}
                 {(hint || coach) && step.type !== "teach" && tip && (
                   <div
                     style={{
@@ -575,9 +642,9 @@ export default function Lesson({ id }) {
                 <div style={{ height: 14, borderRadius: 7, background: C.tint, overflow: "hidden", maxWidth: 400 }}>
                   <div
                     style={{
-                      height: "100%", width: holding || passed ? "100%" : "0%",
+                      height: "100%", width: holding || drawing || passed ? "100%" : "0%",
                       background: passed ? C.sage : C.light,
-                      transition: holding && !passed ? "width 1s linear" : "none",
+                      transition: holding && !passed ? `width ${holdMs}ms linear` : "none",
                     }}
                   />
                 </div>
@@ -587,10 +654,12 @@ export default function Lesson({ id }) {
                       <Check size={20} color="#5E8A52" strokeWidth={3} />
                       {PASS[(i + pos) % PASS.length](target)}
                     </>
+                  ) : drawing ? (
+                    `Now draw the ${target} in the air.`
                   ) : isMatching ? (
                     "Hold it..."
                   ) : step.type === "teach" ? (
-                    "Copy the picture and hold it."
+                    drawn ? "Copy the picture, then draw the letter." : "Copy the picture and hold it."
                   ) : (
                     `Show me ${target}.`
                   )}

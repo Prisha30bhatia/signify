@@ -8,7 +8,7 @@ export const TIPS = {
   G: "Point your index finger and thumb sideways, parallel to each other.",
   H: "Point your index and middle fingers sideways, held together.",
   I: "Make a fist and raise your pinky finger.",
-  J: "Start with the I handshape, then draw a J in the air with your pinky. We check the starting shape.",
+  J: "Start with the I handshape, then draw a J in the air with your pinky: down, then hook inward.",
   K: "Raise your index and middle fingers apart, with your thumb touching the base of the middle finger.",
   L: "Make an L with your thumb and index finger.",
   M: "Tuck your thumb under your first three fingers.",
@@ -24,31 +24,33 @@ export const TIPS = {
   W: "Raise your index, middle, and ring fingers apart.",
   X: "Make a fist and bend your index finger into a hook.",
   Y: "Stretch out your thumb and pinky, with the other fingers curled in.",
-  Z: "Point your index finger and draw a Z in the air. We check the pointing shape.",
+  Z: "Point your index finger and draw a Z in the air: across, slant down, across again.",
 };
 
+// Each group ends with a name or a place that uses only letters learned so far.
 const LETTER_GROUPS = [
   ["ABC", "CAB"],
-  ["DEF", "DEAF"],
-  ["GHI", "HIDE"],
-  ["JKL", "LAKE"],
-  ["MNO", "NAME"],
-  ["PQR", "PARK"],
-  ["STU", "STAR"],
-  ["VWX", "WAVE"],
-  ["YZ", "SIGNIFY"],
+  ["DEF", "DEB"],
+  ["GHI", "HEIDI"],
+  ["JKL", "JAKE"],
+  ["MNO", "NAOMI"],
+  ["PQR", "PARKER"],
+  ["STU", "AUSTIN"],
+  ["VWX", "XAVIER"],
+  ["YZ", "SUZY"],
 ];
 
+// The "words" and "sentences" keys are kept so saved progress still works.
 const WORD_LESSONS = [
-  { title: "First words", words: ["CAT", "DOG", "SUN"] },
-  { title: "Quick words", words: ["BYE", "YES", "HELP"] },
-  { title: "Longer words", words: ["LEARN", "SIGN", "HAND"] },
+  { title: "Short names", words: ["SAM", "ANA", "LEO"] },
+  { title: "Everyday names", words: ["MAYA", "OMAR", "JACK"] },
+  { title: "Longer names", words: ["PRIYA", "DANIEL", "SOPHIA"] },
 ];
 
 const SENTENCE_LESSONS = [
-  { title: "First phrases", sentences: ["I AM HERE", "THANK YOU"] },
-  { title: "More phrases", sentences: ["I LOVE ASL", "SEE YOU LATER"] },
-  { title: "Keep going", sentences: ["LEARN WITH ME", "SIGN EVERY DAY"] },
+  { title: "Towns", sentences: ["TULSA", "BOISE"] },
+  { title: "Two-part towns", sentences: ["SANTA FE", "EL PASO"] },
+  { title: "Streets", sentences: ["MAPLE ST", "PARK AVE"] },
 ];
 
 const letterLessons = LETTER_GROUPS.map(([g, useIt], n) => ({
@@ -76,8 +78,8 @@ const sentenceLessons = SENTENCE_LESSONS.map((l, n) => ({
 
 export const PATHWAYS = [
   { id: "letters", title: "Letters" },
-  { id: "words", title: "Words" },
-  { id: "sentences", title: "Sentences" },
+  { id: "words", title: "Names" },
+  { id: "sentences", title: "Places" },
 ];
 
 export const LESSONS = [...letterLessons, ...wordLessons, ...sentenceLessons];

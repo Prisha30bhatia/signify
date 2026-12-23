@@ -4,8 +4,8 @@ import {
   Target, Type, MessageSquare, AlignLeft, Share2, ArrowRight, Star,
 } from "lucide-react";
 import { LESSONS, PATHWAYS } from "./lessons";
-import { loadProgress, currentStreak, xpToday, weekDays, todayStr } from "./progress";
-import { wordOfTheDay } from "./daily";
+import { loadProgress, certificateReady, currentStreak, xpToday, weekDays, todayStr } from "./progress";
+import { nameOfTheDay } from "./daily";
 import { shareMessage } from "./share";
 import { useNarrow } from "./useNarrow";
 import { C, primaryBtn } from "./theme";
@@ -22,8 +22,8 @@ const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
 const PATH_INFO = {
   letters: { icon: Type, color: C.blue, fg: "#fff", tint: C.blueTint, desc: "The alphabet, A to Z." },
-  words: { icon: MessageSquare, color: C.rose, fg: C.ink, tint: C.roseTint, desc: "Spell your first words." },
-  sentences: { icon: AlignLeft, color: C.sage, fg: C.ink, tint: C.sageTint, desc: "Strings of words, one at a time." },
+  words: { icon: MessageSquare, color: C.rose, fg: C.ink, tint: C.roseTint, desc: "Spell people's names." },
+  sentences: { icon: AlignLeft, color: C.sage, fg: C.ink, tint: C.sageTint, desc: "Towns and streets, one word at a time." },
 };
 
 const TABS = [
@@ -42,7 +42,7 @@ export const BADGES = [
   { id: "first", name: "First Sign", sign: "f", how: "Finish your first lesson", color: C.blue, test: (p) => p.completed.length >= 1 },
   { id: "alphabet", name: "Alphabet Done", sign: "a", how: "Finish all the letter lessons", color: C.sage, test: (p) => inPathway(p, "letters") },
   {
-    id: "word", name: "First Word", sign: "w", how: "Finish a word lesson", color: C.light,
+    id: "word", name: "Name Speller", sign: "n", how: "Finish a names lesson", color: C.light,
     test: (p) => LESSONS.some((l) => l.pathway === "words" && p.completed.includes(l.id)),
   },
   { id: "streak", name: "Three Days Running", sign: "s", how: "Practice 3 days in a row", color: "#D4B5B3", test: (p) => p.bestStreak >= 3 },
@@ -250,16 +250,19 @@ function Hero({ p }) {
   const next = LESSONS.find((l) => !p.completed.includes(l.id));
 
   if (!next) {
+    const redo = LESSONS.find((l) => p.skipped.includes(l.id));
     return (
       <div style={{ background: DEEP, color: "#fff", borderRadius: R, padding: 28, marginBottom: 24 }}>
         <div style={{ fontWeight: 600, color: C.light }}>That's all of them</div>
-        <div style={{ fontSize: 30, fontWeight: 700, margin: "4px 0 18px" }}>Every lesson is done.</div>
+        <div style={{ fontSize: 30, fontWeight: 700, margin: "4px 0 18px" }}>
+          {redo ? "Now sign the letters you skipped." : "Every lesson is done."}
+        </div>
         <button
           className="lift"
           style={{ ...primaryBtn, background: C.light, color: C.ink }}
-          onClick={() => (window.location.hash = "#certificate")}
+          onClick={() => (window.location.hash = redo ? `#lesson/${redo.id}` : "#certificate")}
         >
-          Get your certificate
+          {redo ? `Redo ${redo.title}` : "Get your certificate"}
         </button>
       </div>
     );
@@ -271,8 +274,8 @@ function Hero({ p }) {
   const what = next.letters
     ? `${next.letters.length} new letters to learn`
     : next.words
-    ? `${next.words.length} words to spell`
-    : `${next.sentences.length} phrases to spell out`;
+    ? `${next.words.length} names to spell`
+    : `${next.sentences.length} places to spell`;
   const pathLessons = LESSONS.filter((l) => l.pathway === next.pathway);
   const fin = pathLessons.filter((l) => p.completed.includes(l.id)).length;
   const pathTitle = PATHWAYS.find((x) => x.id === next.pathway).title;
@@ -314,11 +317,11 @@ function Hero({ p }) {
   );
 }
 
-function WordCard() {
-  const word = wordOfTheDay();
+function NameCard() {
+  const word = nameOfTheDay();
   return (
     <div style={{ background: C.sageTint, borderLeft: `6px solid ${C.sage}`, borderRadius: R, padding: "22px 26px", marginBottom: 24 }}>
-      <div style={{ fontWeight: 600, color: "#4A6F40" }}>Word of the day</div>
+      <div style={{ fontWeight: 600, color: "#4A6F40" }}>Name of the day</div>
       <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 5, margin: "2px 0 4px", color: DEEP }}>{word}</div>
       <div style={{ marginBottom: 16 }}>Spell it out, one letter at a time.</div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 20 }}>
@@ -342,6 +345,7 @@ function PathPreview({ p, setTab }) {
   const narrow = useNarrow();
   const cur = LESSONS.findIndex((l) => !p.completed.includes(l.id));
   const all = cur < 0;
+  const ready = certificateReady(p, LESSONS);
   const startIdx = all ? LESSONS.length - 4 : Math.max(0, Math.min(cur - 1, LESSONS.length - 4));
   const slice = LESSONS.slice(startIdx, startIdx + 4);
 
@@ -418,13 +422,13 @@ function PathPreview({ p, setTab }) {
           <div
             style={{
               width: 56, height: 56, borderRadius: "50%", margin: "0 auto 8px",
-              background: all ? C.sage : C.tint, display: "flex", alignItems: "center", justifyContent: "center",
+              background: ready ? C.sage : C.tint, display: "flex", alignItems: "center", justifyContent: "center",
             }}
           >
-            <ScrollText size={26} color={all ? C.ink : C.muted} />
+            <ScrollText size={26} color={ready ? C.ink : C.muted} />
           </div>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Certificate</div>
-          <div style={{ fontSize: 13, color: C.muted }}>{all ? "Ready" : "At the end"}</div>
+          <div style={{ fontSize: 13, color: C.muted }}>{ready ? "Ready" : "At the end"}</div>
         </div>
       </div>
     </div>
@@ -753,7 +757,7 @@ function ProgressTab({ p }) {
         onClick={async () =>
           setMsg(
             await shareMessage(
-              `I've finished ${p.completed.length} of ${LESSONS.length} lessons in Signify and earned ${p.xp} XP. Learn ASL with your webcam: ${window.location.origin}`
+              `I've finished ${p.completed.length} of ${LESSONS.length} lessons in Signify and earned ${p.xp} XP. Learn ASL fingerspelling with your webcam: ${window.location.origin}`
             )
           )
         }
@@ -793,8 +797,9 @@ function BadgesTab({ p }) {
 }
 
 function CertificateTab({ p }) {
-  const finished = p.completed.length;
-  const all = finished >= LESSONS.length;
+  const redo = LESSONS.filter((l) => p.skipped.includes(l.id));
+  const finished = p.completed.length - redo.length;
+  const all = certificateReady(p, LESSONS);
   return (
     <div style={{ maxWidth: 520 }}>
       <h1 style={{ fontSize: 30, margin: "0 0 20px" }}>Certificate</h1>
@@ -814,6 +819,25 @@ function CertificateTab({ p }) {
             </p>
             <Bar value={finished / LESSONS.length} color={C.sage} height={12} />
             <p style={{ color: C.muted, marginBottom: 0 }}>{finished} of {LESSONS.length} done</p>
+            {redo.length > 0 && (
+              <>
+                <p style={{ margin: "20px 0 10px" }}>
+                  These have skipped letters. Redo them without skipping to count them.
+                </p>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  {redo.map((l) => (
+                    <button
+                      key={l.id}
+                      className="lift"
+                      style={{ ...primaryBtn, padding: "9px 16px", fontSize: 15 }}
+                      onClick={() => (window.location.hash = `#lesson/${l.id}`)}
+                    >
+                      {l.title}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
       </div>
@@ -845,7 +869,7 @@ export default function Home() {
                   {next ? `Next up is lesson ${next.id}: ${next.title}.` : "That's every lesson. Nice."}
                 </p>
                 <Hero p={p} />
-                <WordCard />
+                <NameCard />
                 <PathPreview p={p} setTab={setTab} />
               </>
             )}

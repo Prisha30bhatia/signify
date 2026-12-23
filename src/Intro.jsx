@@ -32,7 +32,7 @@ export default function Intro() {
   const facts = [
     [Camera, "Works with your webcam"],
     [ShieldCheck, "Your video stays on your device"],
-    [BookOpen, "15 lessons to help you go from letters to phrases"],
+    [BookOpen, "15 lessons to help you go from letters to names and places"],
   ];
 
   return (
@@ -87,8 +87,11 @@ export default function Intro() {
         }}
       >
         <h1 style={{ fontSize: 60, margin: "0 0 8px", color: C.blue }}>Signify</h1>
-        <p style={{ fontSize: 20, margin: "0 0 28px", maxWidth: 440 }}>
-          Learn ASL with your webcam, one sign at a time.
+        <p style={{ fontSize: 20, margin: "0 0 8px", maxWidth: 440 }}>
+          Learn ASL fingerspelling with your webcam, one letter at a time.
+        </p>
+        <p style={{ margin: "0 0 24px", maxWidth: 440, color: C.muted }}>
+          Signers use fingerspelling mostly for names and places. Most other words have their own signs.
         </p>
 
         <input
