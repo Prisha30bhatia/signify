@@ -7,6 +7,7 @@ import { LESSONS, PATHWAYS } from "./lessons";
 import { loadProgress, currentStreak, xpToday, weekDays, todayStr } from "./progress";
 import { wordOfTheDay } from "./daily";
 import { shareMessage } from "./share";
+import { useNarrow } from "./useNarrow";
 import { C, primaryBtn } from "./theme";
 
 const DEEP = "#2D4466";
@@ -231,6 +232,20 @@ function Sidebar({ tab, setTab, p, who }) {
   );
 }
 
+// On a phone the sidebar becomes a bar along the bottom.
+function TabBar({ tab, setTab }) {
+  return (
+    <nav className="tab-bar">
+      {TABS.map(([id, label, Icon]) => (
+        <button key={id} className={`tab-item${tab === id ? " active" : ""}`} onClick={() => setTab(id)}>
+          <Icon size={22} strokeWidth={2.2} />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function Hero({ p }) {
   const next = LESSONS.find((l) => !p.completed.includes(l.id));
 
@@ -324,6 +339,7 @@ function WordCard() {
 }
 
 function PathPreview({ p, setTab }) {
+  const narrow = useNarrow();
   const cur = LESSONS.findIndex((l) => !p.completed.includes(l.id));
   const all = cur < 0;
   const startIdx = all ? LESSONS.length - 4 : Math.max(0, Math.min(cur - 1, LESSONS.length - 4));
@@ -391,7 +407,7 @@ function PathPreview({ p, setTab }) {
         </button>
       </div>
 
-      <div style={{ display: "flex", alignItems: "flex-start", marginTop: 24 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", marginTop: 24, paddingTop: 16, overflowX: narrow ? "auto" : "visible" }}>
         {nodes.map((n) => (
           <div key={n.key} style={{ display: "contents" }}>
             <Node n={n} />
@@ -416,9 +432,11 @@ function PathPreview({ p, setTab }) {
 }
 
 function WindingPath({ lessons, p, info }) {
+  const narrow = useNarrow();
   const current = LESSONS.find((l) => !p.completed.includes(l.id));
   const pts = lessons.map((_, k) => ({
-    x: W / 2 + X_OFFSETS[k % X_OFFSETS.length],
+    // On a phone the path runs down the left, with the titles beside it.
+    x: narrow ? 66 + X_OFFSETS[k % X_OFFSETS.length] * 0.12 : W / 2 + X_OFFSETS[k % X_OFFSETS.length],
     y: 24 + k * STEP + NODE / 2,
   }));
   const height = 24 + lessons.length * STEP;
@@ -434,7 +452,7 @@ function WindingPath({ lessons, p, info }) {
 
   return (
     <div style={{ position: "relative", width: W, maxWidth: "100%", height, margin: "0 auto" }}>
-      <svg width={W} height={height} style={{ position: "absolute", left: 0, top: 0 }} aria-hidden="true">
+      <svg width={W} height={height} style={{ position: "absolute", left: 0, top: 0, maxWidth: "100%" }} aria-hidden="true">
         <path d={curve(pts)} fill="none" stroke="#C5CED6" strokeWidth="6" strokeLinecap="round" strokeDasharray="1 14" />
         {reach.length > 1 && (
           <path d={curve(reach)} fill="none" stroke={info.color} strokeWidth="6" strokeLinecap="round" strokeDasharray="1 14" />
@@ -482,8 +500,11 @@ function WindingPath({ lessons, p, info }) {
             {!isCurrent && (
               <div
                 style={{
-                  position: "absolute", left: x - 70, width: 140, top: y + NODE / 2 + 8,
-                  textAlign: "center", fontWeight: 600, fontSize: 15,
+                  position: "absolute",
+                  ...(narrow
+                    ? { left: x + NODE / 2 + 16, right: 0, top: y - 12 }
+                    : { left: x - 70, width: 140, top: y + NODE / 2 + 8, textAlign: "center" }),
+                  fontWeight: 600, fontSize: 15,
                   color: locked ? C.muted : C.ink,
                 }}
               >
@@ -494,8 +515,10 @@ function WindingPath({ lessons, p, info }) {
             {isCurrent && (
               <div
                 style={{
-                  position: "absolute", top: y - 62, width: 190,
-                  left: x <= W / 2 ? x + NODE / 2 + 16 : x - NODE / 2 - 16 - 190,
+                  position: "absolute", top: y - 62,
+                  ...(narrow
+                    ? { left: x + NODE / 2 + 16, right: 0, maxWidth: 220 }
+                    : { width: 190, left: x <= W / 2 ? x + NODE / 2 + 16 : x - NODE / 2 - 16 - 190 }),
                   background: "#fff", border: `2px solid ${info.color}`, borderRadius: R,
                   padding: "14px 16px",
                 }}
@@ -555,6 +578,7 @@ function PathwaySection({ path, p }) {
 }
 
 function Rail({ p }) {
+  const narrow = useNarrow();
   const today = xpToday(p);
   const streak = currentStreak(p);
   const level = Math.floor(p.xp / XP_PER_LEVEL) + 1;
@@ -572,7 +596,7 @@ function Rail({ p }) {
   return (
     <aside
       style={{
-        width: 300, flexShrink: 0, position: "sticky", top: 36,
+        width: narrow ? "100%" : 300, flexShrink: 0, position: narrow ? "static" : "sticky", top: 36,
         display: "flex", flexDirection: "column", gap: 20,
       }}
     >
@@ -799,6 +823,7 @@ function CertificateTab({ p }) {
 
 export default function Home() {
   const [tab, setTab] = useState("home");
+  const narrow = useNarrow();
   const p = loadProgress();
   const who = savedName();
   const next = LESSONS.find((l) => !p.completed.includes(l.id));
@@ -806,10 +831,10 @@ export default function Home() {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: C.bg }}>
-      <Sidebar tab={tab} setTab={setTab} p={p} who={who} />
-      <main style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", padding: "36px 40px" }}>
+      {narrow ? <TabBar tab={tab} setTab={setTab} /> : <Sidebar tab={tab} setTab={setTab} p={p} who={who} />}
+      <main style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", padding: narrow ? "20px 16px 96px" : "36px 40px" }}>
         <div style={{ display: "flex", gap: 32, width: "100%", maxWidth: 1140, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 540px", minWidth: 0 }}>
+          <div style={{ flex: narrow ? "1 1 100%" : "1 1 540px", minWidth: 0 }}>
             {tab === "home" && (
               <>
                 <h1 style={{ fontSize: 32, margin: 0 }}>

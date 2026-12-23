@@ -6,7 +6,7 @@ import {
   HandLandmarker,
   DrawingUtils,
 } from "@mediapipe/tasks-vision";
-import { normalize } from "./normalize";
+import { handVector } from "./normalize";
 import { makeClassifier } from "./knn";
 import samples from "./data/samples.json";
 
@@ -77,7 +77,7 @@ export default function Recognize() {
               });
               drawing.drawLandmarks(hand, { color: "#FFFFFF", radius: 4 });
 
-              const out = classifier.classify(normalize(hand));
+              const out = classifier.classify(handVector(result));
               history.push(out && out.confidence >= 0.6 ? out.letter : "?");
               if (history.length > 8) history.shift();
 
@@ -114,7 +114,7 @@ export default function Recognize() {
 
   return (
     <div style={{ padding: 24, display: "flex", gap: 40, flexWrap: "wrap" }}>
-      <div>
+      <div style={{ maxWidth: "100%" }}>
         <h1 style={{ marginTop: 0 }}>Letter test</h1>
         <p style={{ fontWeight: 600 }}>{status}</p>
         <div

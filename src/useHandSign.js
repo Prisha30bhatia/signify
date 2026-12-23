@@ -4,7 +4,7 @@ import {
   HandLandmarker,
   DrawingUtils,
 } from "@mediapipe/tasks-vision";
-import { normalize } from "./normalize";
+import { handVector } from "./normalize";
 import { makeClassifier } from "./knn";
 import samples from "./data/samples.json";
 
@@ -45,7 +45,7 @@ export function useHandSign() {
           });
           drawing.drawLandmarks(hand, { color: "#FFFFFF", radius: 4 });
 
-          const out = classifier.classify(normalize(hand));
+          const out = classifier.classify(handVector(result));
           history.push(out && out.confidence >= 0.6 ? out.letter : "?");
           if (history.length > 8) history.shift();
           const tally = {};

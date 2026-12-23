@@ -1,8 +1,9 @@
 import { wordOfTheDay } from "./daily";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X, Zap, Volume2, VolumeX, Check, Lightbulb, Trophy, Share2, RotateCcw, ShieldCheck } from "lucide-react";
+import { X, Zap, Volume2, VolumeX, Check, Lightbulb, Trophy, Share2, RotateCcw, ShieldCheck, SkipForward } from "lucide-react";
 import { useHandSign } from "./useHandSign";
 import { useHold } from "./useHold";
+import { useNarrow } from "./useNarrow";
 import { matches } from "./signMatch";
 import { LESSONS, TIPS } from "./lessons";
 import { completeLesson } from "./progress";
@@ -69,14 +70,14 @@ function SignTile({ letter, size, alt, pop, bg = C.tint }) {
     <div
       className={pop ? "pop" : ""}
       style={{
-        width: size, height: size, background: bg, borderRadius: 16,
+        width: size, maxWidth: "100%", aspectRatio: "1", background: bg, borderRadius: 16,
         display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14,
       }}
     >
       <img
         src={`/signs/${letter.toLowerCase()}.png`}
         alt={alt || `ASL handshape for the letter ${letter}`}
-        style={{ width: size * 0.86 }}
+        style={{ width: "86%" }}
       />
     </div>
   );
@@ -105,6 +106,7 @@ export default function Lesson({ id }) {
     ? { id: "daily", pathway: "words", kind: "words", title: "Word of the day", words: [wordOfTheDay()] }
     : LESSONS.find((l) => l.id === id)
 );
+  const narrow = useNarrow();
   const { videoRef, canvasRef, status, letter } = useHandSign();
 
   const [steps, setSteps] = useState(() => buildSteps(lesson));
@@ -117,6 +119,7 @@ export default function Lesson({ id }) {
   const [xp, setXp] = useState(0);
   const [scored, setScored] = useState(0);
   const [clean, setClean] = useState(0);
+  const [skipped, setSkipped] = useState(0);
   const [missed, setMissed] = useState([]);
   const [reviewing, setReviewing] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
@@ -162,20 +165,30 @@ export default function Lesson({ id }) {
     }
   }
 
+  function next() {
+    setPassed(false);
+    setHint(false);
+    setCoach(false);
+    setWrongPicks([]);
+    helped.current = false;
+    if (step.type === "spell" && pos < step.word.length - 1) {
+      setPos((p) => p + 1);
+    } else {
+      setPos(0);
+      setI((n) => n + 1);
+    }
+  }
+
   function advance(delay) {
-    timer.current = setTimeout(() => {
-      setPassed(false);
-      setHint(false);
-      setCoach(false);
-      setWrongPicks([]);
-      helped.current = false;
-      if (step.type === "spell" && pos < step.word.length - 1) {
-        setPos((p) => p + 1);
-      } else {
-        setPos(0);
-        setI((n) => n + 1);
-      }
-    }, delay);
+    timer.current = setTimeout(next, delay);
+  }
+
+  // Move on without passing: no XP, and the letter is listed for review.
+  function skip() {
+    if (passed) return;
+    setSkipped((n) => n + 1);
+    setMissed((m) => (m.includes(target) ? m : [...m, target]));
+    next();
   }
 
   function onPass() {
@@ -220,16 +233,17 @@ export default function Lesson({ id }) {
     setMissed([]);
     setScored(0);
     setClean(0);
+    setSkipped(0);
     setReviewing(true);
   }
 
   useEffect(() => {
     if (done && !saved.current) {
       saved.current = true;
-      completeLesson(lesson.id, xp, scored === clean);
+      completeLesson(lesson.id, xp, scored === clean && skipped === 0);
       if (!reviewing) celebrate();
     }
-  }, [done, lesson.id, xp, scored, clean, reviewing]);
+  }, [done, lesson.id, xp, scored, clean, skipped, reviewing]);
 
   if (done) {
     return (
@@ -269,6 +283,7 @@ export default function Lesson({ id }) {
             }}
           >
             {scored > 0 ? `${clean} of ${scored} signs without any help` : "No scored signs this time"}
+            {skipped > 0 && `, ${skipped} skipped`}
           </div>
 
           {missed.length > 0 ? (
@@ -347,11 +362,17 @@ export default function Lesson({ id }) {
   const chip = CHIP[step.type];
   const showImage = step.type === "teach" || step.type === "spell" || hint;
   const tip = TIPS[target];
+  // On a phone the picture sits beside the letter, so both stay
+  // in view under the camera.
+  const beside = narrow && step.type !== "spell";
+  const tile = showImage && (
+    <SignTile letter={target} size={narrow ? 130 : step.type === "teach" ? 300 : 240} pop={passed} />
+  );
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh" }}>
-      <div style={{ maxWidth: 1120, margin: "0 auto", padding: "24px 32px 48px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 28 }}>
+      <div style={{ maxWidth: 1120, margin: "0 auto", padding: narrow ? "12px 16px 32px" : "24px 32px 48px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 20, marginBottom: narrow ? 12 : 28 }}>
           <button className="lift" style={quietBtn} onClick={exit}>
             <X size={18} />
             Exit
@@ -386,25 +407,28 @@ export default function Lesson({ id }) {
           </button>
         </div>
 
-        <div style={{ display: "flex", gap: 40, flexWrap: "wrap", alignItems: "flex-start" }}>
-          <div>
+        <div style={{ display: "flex", gap: narrow ? 12 : 40, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <div style={{ width: narrow ? "100%" : "auto", maxWidth: "100%" }}>
             <div style={{ display: isQuiz ? "none" : "block" }}>
               <div
                 style={{
-                  position: "relative", width: 560, maxWidth: "100%", transform: "scaleX(-1)",
+                  position: "relative", width: 560, maxWidth: "100%", margin: narrow ? "0 auto" : 0,
+                  aspectRatio: narrow ? "4 / 3" : "auto", transform: "scaleX(-1)",
                   background: C.ink, borderRadius: 16, overflow: "hidden",
                   border: `4px solid ${passed ? C.sage : C.light}`,
                   boxShadow: passed ? `0 0 0 6px ${C.sage}` : "0 0 0 0 transparent",
                   transition: "box-shadow 0.25s, border-color 0.25s",
                 }}
               >
-                <video ref={videoRef} playsInline muted style={{ width: "100%", display: "block" }} />
+                <video ref={videoRef} playsInline muted
+                  style={{ width: "100%", height: narrow ? "100%" : "auto", objectFit: "cover", display: "block" }}
+                />
                 <canvas
                   ref={canvasRef}
-                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
                 />
               </div>
-              <p style={{ marginTop: 14, color: C.blue, fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
+              <p style={{ margin: narrow ? "8px 0 0" : "14px 0 16px", color: C.blue, fontWeight: 500, display: "flex", alignItems: "center", gap: 8 }}>
                 <ShieldCheck size={18} />
                 {status === "loading" && "Starting the camera..."}
                 {status === "error" && "Camera problem. Allow camera access and refresh."}
@@ -412,14 +436,14 @@ export default function Lesson({ id }) {
               </p>
             </div>
             {isQuiz && (
-              <SignTile letter={step.letter} size={380} pop={passed} alt="An ASL handshape. Choose the matching letter." />
+              <SignTile letter={step.letter} size={narrow ? 220 : 380} pop={passed} alt="An ASL handshape. Choose the matching letter." />
             )}
           </div>
 
           <div
             style={{
-              flex: 1, minWidth: 280, background: "#fff", border: `1px solid ${C.line}`,
-              borderRadius: 16, padding: 28,
+              flex: 1, minWidth: narrow ? "100%" : 280, background: "#fff", border: `1px solid ${C.line}`,
+              borderRadius: 16, padding: narrow ? 16 : 28,
             }}
           >
             <span
@@ -484,7 +508,7 @@ export default function Lesson({ id }) {
             ) : (
               <>
                 {step.type === "spell" ? (
-                  <div style={{ fontSize: 56, fontWeight: 700, letterSpacing: 8, margin: "10px 0 8px" }}>
+                  <div style={{ fontSize: narrow ? 34 : 56, fontWeight: 700, letterSpacing: narrow ? 4 : 8, margin: "10px 0 8px" }}>
                     {step.word.split("").map((c, k) => (
                       <span
                         key={k}
@@ -498,8 +522,11 @@ export default function Lesson({ id }) {
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 96, fontWeight: 700, lineHeight: 1.1, color: C.blue, margin: "6px 0" }}>
-                    {target}
+                  <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+                    <div style={{ fontSize: 96, fontWeight: 700, lineHeight: 1.1, color: C.blue, margin: "6px 0" }}>
+                      {target}
+                    </div>
+                    {beside && tile}
                   </div>
                 )}
 
@@ -512,7 +539,7 @@ export default function Lesson({ id }) {
                   I see: {letter || "nothing clear yet"}
                 </p>
 
-                {showImage && <SignTile letter={target} size={step.type === "teach" ? 300 : 240} pop={passed} />}
+                {!beside && tile}
 
                 {step.type === "teach" && <p style={{ maxWidth: 400, fontSize: 17 }}>{tip}</p>}
                 {step.type === "recall" && !hint && (
@@ -568,6 +595,10 @@ export default function Lesson({ id }) {
                     `Show me ${target}.`
                   )}
                 </p>
+                <button className="lift" style={quietBtn} onClick={skip} disabled={passed}>
+                  <SkipForward size={18} />
+                  Skip this letter
+                </button>
               </>
             )}
           </div>

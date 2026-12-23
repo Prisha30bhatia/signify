@@ -49,8 +49,7 @@ export default function Intro() {
       <div
         style={{
           display: "flex",
-          gap: 10,
-          flexWrap: "wrap",
+          gap: "clamp(4px, 1vw, 10px)",
           justifyContent: "center",
           padding: "40px 24px 0",
         }}
@@ -59,8 +58,9 @@ export default function Intro() {
           <div
             key={k}
             style={{
-              width: 112,
-              height: 128,
+              flex: "0 1 112px",
+              minWidth: 0,
+              aspectRatio: "7 / 8",
               background: TILE_BG[k],
               borderRadius: 4,
               display: "flex",
@@ -70,7 +70,7 @@ export default function Intro() {
               transition: "opacity 0.4s",
             }}
           >
-            <img src={`/signs/${c.toLowerCase()}.png`} alt="" style={{ width: 100 }} />
+            <img src={`/signs/${c.toLowerCase()}.png`} alt="" style={{ width: "90%" }} />
           </div>
         ))}
       </div>
@@ -105,6 +105,7 @@ export default function Intro() {
             borderRadius: 4,
             marginBottom: 16,
             width: 300,
+            maxWidth: "100%",
             textAlign: "center",
           }}
         />

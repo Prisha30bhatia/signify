@@ -4,7 +4,7 @@ import {
   HandLandmarker,
   DrawingUtils,
 } from "@mediapipe/tasks-vision";
-import { normalize } from "./normalize";
+import { handVector } from "./normalize";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL =
@@ -113,7 +113,7 @@ export default function Collect() {
 
               const take = takeRef.current;
               if (take) {
-                const sample = normalize(hand).map(
+                const sample = handVector(result).map(
                   (n) => Math.round(n * 1000) / 1000
                 );
                 (samplesRef.current[take.letter] ||= []).push(sample);
@@ -183,7 +183,7 @@ export default function Collect() {
 
   return (
     <div style={{ padding: 24, display: "flex", gap: 32, flexWrap: "wrap" }}>
-      <div>
+      <div style={{ maxWidth: "100%" }}>
         <h1 style={{ marginTop: 0 }}>Record samples</h1>
         <p style={{ fontWeight: 600 }}>{message}</p>
         <div
