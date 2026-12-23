@@ -32,7 +32,7 @@ export default function Intro() {
   const facts = [
     [Camera, "Works with your webcam"],
     [ShieldCheck, "Your video stays on your device"],
-    [BookOpen, "15 lessons to help you go from letters to phrases"],
+    [BookOpen, "15 lessons to help you go from letters to names and places"],
   ];
 
   return (
@@ -49,8 +49,7 @@ export default function Intro() {
       <div
         style={{
           display: "flex",
-          gap: 10,
-          flexWrap: "wrap",
+          gap: "clamp(4px, 1vw, 10px)",
           justifyContent: "center",
           padding: "40px 24px 0",
         }}
@@ -59,8 +58,9 @@ export default function Intro() {
           <div
             key={k}
             style={{
-              width: 112,
-              height: 128,
+              flex: "0 1 112px",
+              minWidth: 0,
+              aspectRatio: "7 / 8",
               background: TILE_BG[k],
               borderRadius: 4,
               display: "flex",
@@ -70,7 +70,7 @@ export default function Intro() {
               transition: "opacity 0.4s",
             }}
           >
-            <img src={`/signs/${c.toLowerCase()}.png`} alt="" style={{ width: 100 }} />
+            <img src={`/signs/${c.toLowerCase()}.png`} alt="" style={{ width: "90%" }} />
           </div>
         ))}
       </div>
@@ -87,8 +87,11 @@ export default function Intro() {
         }}
       >
         <h1 style={{ fontSize: 60, margin: "0 0 8px", color: C.blue }}>Signify</h1>
-        <p style={{ fontSize: 20, margin: "0 0 28px", maxWidth: 440 }}>
-          Learn ASL with your webcam, one sign at a time.
+        <p style={{ fontSize: 20, margin: "0 0 8px", maxWidth: 440 }}>
+          Learn ASL fingerspelling with your webcam, one letter at a time.
+        </p>
+        <p style={{ margin: "0 0 24px", maxWidth: 440, color: C.muted }}>
+          Signers use fingerspelling mostly for names and places. Most other words have their own signs.
         </p>
 
         <input
@@ -105,6 +108,7 @@ export default function Intro() {
             borderRadius: 4,
             marginBottom: 16,
             width: 300,
+            maxWidth: "100%",
             textAlign: "center",
           }}
         />

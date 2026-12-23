@@ -4,8 +4,9 @@ import {
   HandLandmarker,
   DrawingUtils,
 } from "@mediapipe/tasks-vision";
-import { normalize } from "./normalize";
+import { handVector } from "./normalize";
 import { makeClassifier } from "./knn";
+import { motionFrame } from "./motion";
 import samples from "./data/samples.json";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
@@ -14,11 +15,17 @@ const MODEL =
 
 const classifier = makeClassifier(samples, 5);
 
-export function useHandSign() {
+// onFrame, if given, gets every frame's hand position (see motionFrame).
+export function useHandSign(onFrame) {
+  const onFrameRef = useRef(onFrame);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [status, setStatus] = useState("loading");
   const [letter, setLetter] = useState("");
+
+  useEffect(() => {
+    onFrameRef.current = onFrame;
+  });
 
   useEffect(() => {
     let landmarker;
@@ -38,6 +45,9 @@ export function useHandSign() {
         const result = landmarker.detectForVideo(video, performance.now());
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         const hand = result.landmarks[0];
+        onFrameRef.current?.(
+          motionFrame(result, video.videoWidth, video.videoHeight, performance.now())
+        );
         if (hand) {
           drawing.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS, {
             color: "#8DB580",
@@ -45,7 +55,7 @@ export function useHandSign() {
           });
           drawing.drawLandmarks(hand, { color: "#FFFFFF", radius: 4 });
 
-          const out = classifier.classify(normalize(hand));
+          const out = classifier.classify(handVector(result));
           history.push(out && out.confidence >= 0.6 ? out.letter : "?");
           if (history.length > 8) history.shift();
           const tally = {};

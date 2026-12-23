@@ -4,9 +4,10 @@ import {
   Target, Type, MessageSquare, AlignLeft, Share2, ArrowRight, Star,
 } from "lucide-react";
 import { LESSONS, PATHWAYS } from "./lessons";
-import { loadProgress, currentStreak, xpToday, weekDays, todayStr } from "./progress";
-import { wordOfTheDay } from "./daily";
+import { loadProgress, certificateReady, currentStreak, xpToday, weekDays, todayStr } from "./progress";
+import { nameOfTheDay } from "./daily";
 import { shareMessage } from "./share";
+import { useNarrow } from "./useNarrow";
 import { C, primaryBtn } from "./theme";
 
 const DEEP = "#2D4466";
@@ -21,8 +22,8 @@ const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
 const PATH_INFO = {
   letters: { icon: Type, color: C.blue, fg: "#fff", tint: C.blueTint, desc: "The alphabet, A to Z." },
-  words: { icon: MessageSquare, color: C.rose, fg: C.ink, tint: C.roseTint, desc: "Spell your first words." },
-  sentences: { icon: AlignLeft, color: C.sage, fg: C.ink, tint: C.sageTint, desc: "Strings of words, one at a time." },
+  words: { icon: MessageSquare, color: C.rose, fg: C.ink, tint: C.roseTint, desc: "Spell people's names." },
+  sentences: { icon: AlignLeft, color: C.sage, fg: C.ink, tint: C.sageTint, desc: "Towns and streets, one word at a time." },
 };
 
 const TABS = [
@@ -41,7 +42,7 @@ export const BADGES = [
   { id: "first", name: "First Sign", sign: "f", how: "Finish your first lesson", color: C.blue, test: (p) => p.completed.length >= 1 },
   { id: "alphabet", name: "Alphabet Done", sign: "a", how: "Finish all the letter lessons", color: C.sage, test: (p) => inPathway(p, "letters") },
   {
-    id: "word", name: "First Word", sign: "w", how: "Finish a word lesson", color: C.light,
+    id: "word", name: "Name Speller", sign: "n", how: "Finish a names lesson", color: C.light,
     test: (p) => LESSONS.some((l) => l.pathway === "words" && p.completed.includes(l.id)),
   },
   { id: "streak", name: "Three Days Running", sign: "s", how: "Practice 3 days in a row", color: "#D4B5B3", test: (p) => p.bestStreak >= 3 },
@@ -231,20 +232,37 @@ function Sidebar({ tab, setTab, p, who }) {
   );
 }
 
+// On a phone the sidebar becomes a bar along the bottom.
+function TabBar({ tab, setTab }) {
+  return (
+    <nav className="tab-bar">
+      {TABS.map(([id, label, Icon]) => (
+        <button key={id} className={`tab-item${tab === id ? " active" : ""}`} onClick={() => setTab(id)}>
+          <Icon size={22} strokeWidth={2.2} />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function Hero({ p }) {
   const next = LESSONS.find((l) => !p.completed.includes(l.id));
 
   if (!next) {
+    const redo = LESSONS.find((l) => p.skipped.includes(l.id));
     return (
       <div style={{ background: DEEP, color: "#fff", borderRadius: R, padding: 28, marginBottom: 24 }}>
         <div style={{ fontWeight: 600, color: C.light }}>That's all of them</div>
-        <div style={{ fontSize: 30, fontWeight: 700, margin: "4px 0 18px" }}>Every lesson is done.</div>
+        <div style={{ fontSize: 30, fontWeight: 700, margin: "4px 0 18px" }}>
+          {redo ? "Now sign the letters you skipped." : "Every lesson is done."}
+        </div>
         <button
           className="lift"
           style={{ ...primaryBtn, background: C.light, color: C.ink }}
-          onClick={() => (window.location.hash = "#certificate")}
+          onClick={() => (window.location.hash = redo ? `#lesson/${redo.id}` : "#certificate")}
         >
-          Get your certificate
+          {redo ? `Redo ${redo.title}` : "Get your certificate"}
         </button>
       </div>
     );
@@ -256,8 +274,8 @@ function Hero({ p }) {
   const what = next.letters
     ? `${next.letters.length} new letters to learn`
     : next.words
-    ? `${next.words.length} words to spell`
-    : `${next.sentences.length} phrases to spell out`;
+    ? `${next.words.length} names to spell`
+    : `${next.sentences.length} places to spell`;
   const pathLessons = LESSONS.filter((l) => l.pathway === next.pathway);
   const fin = pathLessons.filter((l) => p.completed.includes(l.id)).length;
   const pathTitle = PATHWAYS.find((x) => x.id === next.pathway).title;
@@ -299,11 +317,11 @@ function Hero({ p }) {
   );
 }
 
-function WordCard() {
-  const word = wordOfTheDay();
+function NameCard() {
+  const word = nameOfTheDay();
   return (
     <div style={{ background: C.sageTint, borderLeft: `6px solid ${C.sage}`, borderRadius: R, padding: "22px 26px", marginBottom: 24 }}>
-      <div style={{ fontWeight: 600, color: "#4A6F40" }}>Word of the day</div>
+      <div style={{ fontWeight: 600, color: "#4A6F40" }}>Name of the day</div>
       <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 5, margin: "2px 0 4px", color: DEEP }}>{word}</div>
       <div style={{ marginBottom: 16 }}>Spell it out, one letter at a time.</div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 20 }}>
@@ -324,8 +342,10 @@ function WordCard() {
 }
 
 function PathPreview({ p, setTab }) {
+  const narrow = useNarrow();
   const cur = LESSONS.findIndex((l) => !p.completed.includes(l.id));
   const all = cur < 0;
+  const ready = certificateReady(p, LESSONS);
   const startIdx = all ? LESSONS.length - 4 : Math.max(0, Math.min(cur - 1, LESSONS.length - 4));
   const slice = LESSONS.slice(startIdx, startIdx + 4);
 
@@ -391,7 +411,7 @@ function PathPreview({ p, setTab }) {
         </button>
       </div>
 
-      <div style={{ display: "flex", alignItems: "flex-start", marginTop: 24 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", marginTop: 24, paddingTop: 16, overflowX: narrow ? "auto" : "visible" }}>
         {nodes.map((n) => (
           <div key={n.key} style={{ display: "contents" }}>
             <Node n={n} />
@@ -402,13 +422,13 @@ function PathPreview({ p, setTab }) {
           <div
             style={{
               width: 56, height: 56, borderRadius: "50%", margin: "0 auto 8px",
-              background: all ? C.sage : C.tint, display: "flex", alignItems: "center", justifyContent: "center",
+              background: ready ? C.sage : C.tint, display: "flex", alignItems: "center", justifyContent: "center",
             }}
           >
-            <ScrollText size={26} color={all ? C.ink : C.muted} />
+            <ScrollText size={26} color={ready ? C.ink : C.muted} />
           </div>
           <div style={{ fontWeight: 700, fontSize: 14 }}>Certificate</div>
-          <div style={{ fontSize: 13, color: C.muted }}>{all ? "Ready" : "At the end"}</div>
+          <div style={{ fontSize: 13, color: C.muted }}>{ready ? "Ready" : "At the end"}</div>
         </div>
       </div>
     </div>
@@ -416,9 +436,11 @@ function PathPreview({ p, setTab }) {
 }
 
 function WindingPath({ lessons, p, info }) {
+  const narrow = useNarrow();
   const current = LESSONS.find((l) => !p.completed.includes(l.id));
   const pts = lessons.map((_, k) => ({
-    x: W / 2 + X_OFFSETS[k % X_OFFSETS.length],
+    // On a phone the path runs down the left, with the titles beside it.
+    x: narrow ? 66 + X_OFFSETS[k % X_OFFSETS.length] * 0.12 : W / 2 + X_OFFSETS[k % X_OFFSETS.length],
     y: 24 + k * STEP + NODE / 2,
   }));
   const height = 24 + lessons.length * STEP;
@@ -434,7 +456,7 @@ function WindingPath({ lessons, p, info }) {
 
   return (
     <div style={{ position: "relative", width: W, maxWidth: "100%", height, margin: "0 auto" }}>
-      <svg width={W} height={height} style={{ position: "absolute", left: 0, top: 0 }} aria-hidden="true">
+      <svg width={W} height={height} style={{ position: "absolute", left: 0, top: 0, maxWidth: "100%" }} aria-hidden="true">
         <path d={curve(pts)} fill="none" stroke="#C5CED6" strokeWidth="6" strokeLinecap="round" strokeDasharray="1 14" />
         {reach.length > 1 && (
           <path d={curve(reach)} fill="none" stroke={info.color} strokeWidth="6" strokeLinecap="round" strokeDasharray="1 14" />
@@ -482,8 +504,11 @@ function WindingPath({ lessons, p, info }) {
             {!isCurrent && (
               <div
                 style={{
-                  position: "absolute", left: x - 70, width: 140, top: y + NODE / 2 + 8,
-                  textAlign: "center", fontWeight: 600, fontSize: 15,
+                  position: "absolute",
+                  ...(narrow
+                    ? { left: x + NODE / 2 + 16, right: 0, top: y - 12 }
+                    : { left: x - 70, width: 140, top: y + NODE / 2 + 8, textAlign: "center" }),
+                  fontWeight: 600, fontSize: 15,
                   color: locked ? C.muted : C.ink,
                 }}
               >
@@ -494,8 +519,10 @@ function WindingPath({ lessons, p, info }) {
             {isCurrent && (
               <div
                 style={{
-                  position: "absolute", top: y - 62, width: 190,
-                  left: x <= W / 2 ? x + NODE / 2 + 16 : x - NODE / 2 - 16 - 190,
+                  position: "absolute", top: y - 62,
+                  ...(narrow
+                    ? { left: x + NODE / 2 + 16, right: 0, maxWidth: 220 }
+                    : { width: 190, left: x <= W / 2 ? x + NODE / 2 + 16 : x - NODE / 2 - 16 - 190 }),
                   background: "#fff", border: `2px solid ${info.color}`, borderRadius: R,
                   padding: "14px 16px",
                 }}
@@ -555,6 +582,7 @@ function PathwaySection({ path, p }) {
 }
 
 function Rail({ p }) {
+  const narrow = useNarrow();
   const today = xpToday(p);
   const streak = currentStreak(p);
   const level = Math.floor(p.xp / XP_PER_LEVEL) + 1;
@@ -572,7 +600,7 @@ function Rail({ p }) {
   return (
     <aside
       style={{
-        width: 300, flexShrink: 0, position: "sticky", top: 36,
+        width: narrow ? "100%" : 300, flexShrink: 0, position: narrow ? "static" : "sticky", top: 36,
         display: "flex", flexDirection: "column", gap: 20,
       }}
     >
@@ -729,7 +757,7 @@ function ProgressTab({ p }) {
         onClick={async () =>
           setMsg(
             await shareMessage(
-              `I've finished ${p.completed.length} of ${LESSONS.length} lessons in Signify and earned ${p.xp} XP. Learn ASL with your webcam: ${window.location.origin}`
+              `I've finished ${p.completed.length} of ${LESSONS.length} lessons in Signify and earned ${p.xp} XP. Learn ASL fingerspelling with your webcam: ${window.location.origin}`
             )
           )
         }
@@ -769,8 +797,9 @@ function BadgesTab({ p }) {
 }
 
 function CertificateTab({ p }) {
-  const finished = p.completed.length;
-  const all = finished >= LESSONS.length;
+  const redo = LESSONS.filter((l) => p.skipped.includes(l.id));
+  const finished = p.completed.length - redo.length;
+  const all = certificateReady(p, LESSONS);
   return (
     <div style={{ maxWidth: 520 }}>
       <h1 style={{ fontSize: 30, margin: "0 0 20px" }}>Certificate</h1>
@@ -790,6 +819,25 @@ function CertificateTab({ p }) {
             </p>
             <Bar value={finished / LESSONS.length} color={C.sage} height={12} />
             <p style={{ color: C.muted, marginBottom: 0 }}>{finished} of {LESSONS.length} done</p>
+            {redo.length > 0 && (
+              <>
+                <p style={{ margin: "20px 0 10px" }}>
+                  These have skipped letters. Redo them without skipping to count them.
+                </p>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  {redo.map((l) => (
+                    <button
+                      key={l.id}
+                      className="lift"
+                      style={{ ...primaryBtn, padding: "9px 16px", fontSize: 15 }}
+                      onClick={() => (window.location.hash = `#lesson/${l.id}`)}
+                    >
+                      {l.title}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
       </div>
@@ -799,6 +847,7 @@ function CertificateTab({ p }) {
 
 export default function Home() {
   const [tab, setTab] = useState("home");
+  const narrow = useNarrow();
   const p = loadProgress();
   const who = savedName();
   const next = LESSONS.find((l) => !p.completed.includes(l.id));
@@ -806,10 +855,10 @@ export default function Home() {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: C.bg }}>
-      <Sidebar tab={tab} setTab={setTab} p={p} who={who} />
-      <main style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", padding: "36px 40px" }}>
+      {narrow ? <TabBar tab={tab} setTab={setTab} /> : <Sidebar tab={tab} setTab={setTab} p={p} who={who} />}
+      <main style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", padding: narrow ? "20px 16px 96px" : "36px 40px" }}>
         <div style={{ display: "flex", gap: 32, width: "100%", maxWidth: 1140, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 540px", minWidth: 0 }}>
+          <div style={{ flex: narrow ? "1 1 100%" : "1 1 540px", minWidth: 0 }}>
             {tab === "home" && (
               <>
                 <h1 style={{ fontSize: 32, margin: 0 }}>
@@ -820,7 +869,7 @@ export default function Home() {
                   {next ? `Next up is lesson ${next.id}: ${next.title}.` : "That's every lesson. Nice."}
                 </p>
                 <Hero p={p} />
-                <WordCard />
+                <NameCard />
                 <PathPreview p={p} setTab={setTab} />
               </>
             )}

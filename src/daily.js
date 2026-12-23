@@ -1,14 +1,14 @@
-export const DAILY_WORDS = [
-  "HELLO", "FRIEND", "FAMILY", "SCHOOL", "HAPPY", "WATER", "MUSIC", "SMILE",
-  "LEARN", "HANDS", "PEACE", "GREAT", "BREAD", "APPLE", "TIGER", "OCEAN",
-  "RIVER", "CLOUD", "STORM", "LIGHT", "EARTH", "PLANT", "SUNNY", "BEACH",
-  "LEMON", "MANGO", "HONEY", "CANDY", "PIANO", "DREAM",
+export const DAILY_NAMES = [
+  "ADAM", "ALICE", "AMARA", "BRUNO", "CARLOS", "CHLOE", "DIEGO", "ELENA",
+  "FATIMA", "GRACE", "HANA", "HUGO", "IVAN", "JASMINE", "JULIA", "KEVIN",
+  "LAURA", "LUCAS", "MARCUS", "MEI", "NADIA", "NOAH", "OLIVER", "QUINN",
+  "RAVI", "ROSA", "SIMON", "TARIQ", "VICTOR", "ZOE",
 ];
 
-// Same word all day, a new one at local midnight.
-export function wordOfTheDay() {
+// Same name all day, a new one at local midnight.
+export function nameOfTheDay() {
   const day = new Date().toLocaleDateString("en-CA");
   let h = 0;
   for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return DAILY_WORDS[h % DAILY_WORDS.length];
+  return DAILY_NAMES[h % DAILY_NAMES.length];
 }
